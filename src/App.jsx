@@ -184,16 +184,17 @@ const checkpointsByUnit = {
 };
 
 export default function Roadmap() {
-  const [open, setOpen] = useState(null);
+  const allNodes = [...units.map(u => ({...u, kind:"unit"})), {key:"ملحق", kind:"appendix", n:"✦", title:"الملحق المؤجل", subtitle:"Software Engineering"}];
+  const [activeKey, setActiveKey] = useState(units[0].key);
+  const [openPhase, setOpenPhase] = useState(null);
   const [checked, setChecked] = useState(() => {
-    try { return JSON.parse(localStorage.getItem("youssef_roadmap_v3")) || {}; }
+    try { return JSON.parse(localStorage.getItem("youssef_roadmap_v4")) || {}; }
     catch { return {}; }
   });
-  const [showDeferred, setShowDeferred] = useState(false);
 
   const toggle = (k) => setChecked(p => {
     const next = { ...p, [k]: !p[k] };
-    try { localStorage.setItem("youssef_roadmap_v3", JSON.stringify(next)); } catch {}
+    try { localStorage.setItem("youssef_roadmap_v4", JSON.stringify(next)); } catch {}
     return next;
   });
 
@@ -203,103 +204,75 @@ export default function Roadmap() {
   const doneCount = allCourses.filter(k => checked[k]).length;
   const pct = Math.round(doneCount / allCourses.length * 100);
 
-  const Item = ({phase}) => {
-    const isOpen = open === phase.id;
+  const activeUnit = units.find(u => u.key === activeKey);
+  const isAppendix = activeKey === "ملحق";
+  const activeIndex = units.findIndex(u => u.key === activeKey);
+
+  const phasesOfUnit = (u) => {
+    if (!u) return [];
+    if (u.type === "dual") return [...u.ai, ...u.quantum];
+    if (u.type === "single") return u.ai;
+    return u.items;
+  };
+
+  const roman = ["ⅰ","ⅱ","ⅲ","ⅳ","ⅴ","ⅵ","ⅶ","ⅷ","ⅸ","ⅹ","ⅺ","ⅻ"];
+
+  const Entry = ({phase, idx}) => {
+    const isOpen = openPhase === phase.id;
     const phaseCourses = phase.courses.filter(c => !c.startsWith("──"));
     const pDone = phaseCourses.filter((_, ci) => checked[`${phase.id}-${ci}`]).length;
-
     return (
-      <div style={{marginBottom:10}}>
-        <div onClick={() => setOpen(isOpen ? null : phase.id)}
-          style={{
-            background: isOpen ? `${phase.color}0D` : "#FFFFFF",
-            border:`1px solid ${isOpen ? phase.color+"60" : "#E7DFC9"}`,
-            borderRadius:4, padding:"14px 16px", cursor:"pointer", transition:"all .2s",
-            boxShadow: isOpen ? `0 2px 10px ${phase.color}1A` : "0 1px 2px rgba(28,22,17,0.04)"
-          }}>
-          <div style={{display:"flex", alignItems:"center", gap:12}}>
-            <div style={{
-              width:38, height:38, minWidth:38, borderRadius:"50%",
-              background:`${phase.color}14`, border:`1px solid ${phase.color}55`,
-              display:"flex", alignItems:"center", justifyContent:"center", fontSize:17
-            }}>{phase.icon}</div>
-            <div style={{flex:1, minWidth:0}}>
-              <div style={{display:"flex", alignItems:"center", gap:7, flexWrap:"wrap"}}>
-                <span style={{fontFamily:"'Amiri',serif", fontWeight:700, fontSize:14, color:"#1C1611"}}>{phase.title}</span>
-                {phase.badge && (
-                  <span style={{background:"#B8860B14", color:"#9A6B16", fontSize:9.5, padding:"2px 8px", borderRadius:20, fontWeight:700, border:"1px solid #B8860B33"}}>{phase.badge}</span>
-                )}
-                {phase.free && (
-                  <span style={{background:"#0F513214", color:"#0F5132", fontSize:9.5, padding:"2px 8px", borderRadius:20, fontWeight:700, border:"1px solid #0F513233"}}>🆓</span>
-                )}
-              </div>
-              <div style={{fontSize:11, color:"#6B6356", marginTop:3, lineHeight:1.6}}>{phase.note}</div>
+      <div style={{position:"relative", paddingRight:34, marginBottom:4}}>
+        <div style={{position:"absolute", right:0, top:3, width:22, height:22, borderRadius:"50%",
+          border:`1.5px solid ${phase.color}`, display:"flex", alignItems:"center", justifyContent:"center",
+          fontFamily:"'Amiri',serif", fontSize:12, color:phase.color, background:"#FDFBF4"}}>{roman[idx] || idx+1}</div>
+        {idx < 50 && <div style={{position:"absolute", right:11, top:28, bottom:-4, width:1, background:"#E3D9BC"}}/>}
+        <div onClick={() => setOpenPhase(isOpen ? null : phase.id)} style={{cursor:"pointer", padding:"6px 2px"}}>
+          <div style={{display:"flex", alignItems:"baseline", gap:9, flexWrap:"wrap"}}>
+            <span style={{fontFamily:"'Amiri',serif", fontSize:16, fontWeight:700, color:"#241C12"}}>{phase.title}</span>
+            {phase.badge && <span style={{fontSize:9.5, color:"#8A5A14", borderBottom:"1px dotted #B8860B"}}>{phase.badge}</span>}
+            <span style={{fontSize:10.5, color:phase.color, fontWeight:700, marginRight:"auto"}}>{phase.hours}</span>
+          </div>
+          <div style={{fontSize:11.5, color:"#7A7262", marginTop:3, fontStyle:"italic"}}>{phase.note} — {phase.duration}</div>
+          <div style={{display:"flex", alignItems:"center", gap:6, marginTop:6}}>
+            <div style={{flex:1, maxWidth:160, height:2, background:"#EBE3CC"}}>
+              <div style={{height:"100%", width:`${pDone/phaseCourses.length*100}%`, background:phase.color}}/>
             </div>
-            <div style={{textAlign:"left", flexShrink:0}}>
-              <div style={{fontSize:11, color:phase.color, fontWeight:700}}>{phase.hours}</div>
-              <div style={{fontSize:9.5, color:"#9A9280"}}>{phase.duration}</div>
-              <div style={{display:"flex", alignItems:"center", gap:4, marginTop:5, justifyContent:"flex-end"}}>
-                <span style={{fontSize:9.5, color:"#9A9280"}}>{pDone}/{phaseCourses.length}</span>
-                <div style={{width:24, height:3, background:"#EFE9D8", borderRadius:2, overflow:"hidden"}}>
-                  <div style={{height:"100%", width:`${pDone/phaseCourses.length*100}%`, background:phase.color}}/>
-                </div>
-              </div>
-              <div style={{fontSize:11, color:"#B8A878", marginTop:4}}>{isOpen?"▲":"▼"}</div>
-            </div>
+            <span style={{fontSize:9.5, color:"#9A9280"}}>{pDone}/{phaseCourses.length}</span>
+            <span style={{fontSize:10, color:"#B8A878"}}>{isOpen ? "طي ▲" : "تفاصيل ▼"}</span>
           </div>
         </div>
 
         {isOpen && (
-          <div style={{background:"#FFFDF7", border:`1px solid ${phase.color}30`, borderTop:"none", borderRadius:"0 0 4px 4px", padding:14}}>
-            {phase.sourceCerts ? (
-              <div style={{display:"flex", flexDirection:"column", gap:6, marginBottom:11}}>
-                {phase.sourceCerts.map((sc,i) => (
-                  sc.url ? (
-                    <a key={i} href={sc.url} target="_blank" rel="noopener noreferrer"
-                      style={{display:"flex", alignItems:"center", gap:8, background:`${phase.color}0C`, border:`1px solid ${phase.color}2E`, borderRadius:4, padding:"7px 12px", textDecoration:"none"}}>
-                      <span style={{fontSize:11.5, fontWeight:600, color:phase.color, flex:1}}>{sc.name}</span>
-                      <span style={{fontSize:10, color:phase.color}}>↗</span>
-                    </a>
-                  ) : (
-                    <div key={i} style={{display:"flex", alignItems:"center", gap:8, background:"#F5F0E2", border:"1px dashed #D8CCA8", borderRadius:4, padding:"7px 12px"}}>
-                      <span style={{fontSize:11.5, fontWeight:600, color:"#6B6356", flex:1}}>{sc.name}</span>
-                      <span style={{fontSize:9.5, color:"#9A9280"}}>مرجع كتاب</span>
-                    </div>
-                  )
-                ))}
-              </div>
-            ) : phase.url ? (
-              <a href={phase.url} target="_blank" rel="noopener noreferrer"
-                style={{display:"flex", alignItems:"center", gap:8, background:`${phase.color}0C`, border:`1px solid ${phase.color}2E`, borderRadius:4, padding:"8px 12px", marginBottom:11, textDecoration:"none"}}>
-                <span style={{fontSize:11.5, fontWeight:600, color:phase.color, flex:1}}>{phase.title}</span>
-                <span style={{fontSize:10, color:phase.color}}>↗</span>
-              </a>
-            ) : null}
-
-            {phase.courses.map((c, ci) => {
-              if (c.startsWith("──")) {
+          <div style={{marginTop:8, marginBottom:16, paddingRight:4, borderRight:`2px solid ${phase.color}30`, paddingTop:2}}>
+            {(phase.sourceCerts || (phase.url ? [{name:phase.title, url:phase.url}] : [])).map((sc,i) => (
+              sc.url ? (
+                <a key={i} href={sc.url} target="_blank" rel="noopener noreferrer"
+                  style={{display:"block", fontSize:11, color:phase.color, marginBottom:4, textDecoration:"underline"}}>
+                  {sc.name} ↗
+                </a>
+              ) : (
+                <div key={i} style={{fontSize:11, color:"#9A9280", marginBottom:4}}>{sc.name} — مرجع كتاب</div>
+              )
+            ))}
+            <div style={{marginTop:8}}>
+              {phase.courses.map((c, ci) => {
+                if (c.startsWith("──")) {
+                  return <div key={ci} style={{fontSize:10.5, color:"#8A5A14", fontWeight:700, margin:"8px 0", borderTop:"1px dashed #B8860B50", paddingTop:7}}>🏁 {c.replace(/^──\s*/,"").replace(/\s*──$/,"")}</div>;
+                }
+                const key = `${phase.id}-${ci}`;
+                const isDone = checked[key];
                 return (
-                  <div key={ci} style={{display:"flex", alignItems:"center", gap:7, margin:"8px 0", padding:"6px 9px", background:"#B8860B0F", border:"1px dashed #B8860B50", borderRadius:4}}>
-                    <span style={{fontSize:12}}>🏁</span>
-                    <span style={{fontSize:10.5, fontWeight:700, color:"#9A6B16"}}>{c.replace(/^──\s*/, "").replace(/\s*──$/, "")}</span>
+                  <div key={ci} onClick={e => { e.stopPropagation(); toggle(key); }}
+                    style={{display:"flex", alignItems:"center", gap:8, padding:"4px 0", cursor:"pointer"}}>
+                    <div style={{width:13, height:13, minWidth:13, border:`1.3px solid ${isDone ? phase.color : "#D8CCA8"}`,
+                      background: isDone ? phase.color : "transparent", display:"flex", alignItems:"center", justifyContent:"center",
+                      fontSize:8, color:"#FDFBF4"}}>{isDone ? "✓" : ""}</div>
+                    <span style={{fontSize:12, color: isDone ? "#B0A890" : "#3A3328", textDecoration: isDone ? "line-through" : "none"}}>{c}</span>
                   </div>
                 );
-              }
-              const key = `${phase.id}-${ci}`;
-              const isDone = checked[key];
-              return (
-                <div key={ci} onClick={e => { e.stopPropagation(); toggle(key); }}
-                  style={{display:"flex", alignItems:"center", gap:9, padding:"6px 9px", marginBottom:2,
-                    background: isDone ? `${phase.color}0D` : "transparent",
-                    border:`1px solid ${isDone ? phase.color+"30" : "transparent"}`,
-                    borderRadius:4, cursor:"pointer"}}>
-                  <div style={{width:16, height:16, minWidth:16, border:`1.5px solid ${isDone ? phase.color : "#D8CCA8"}`, borderRadius:3,
-                    background: isDone ? phase.color : "transparent",
-                    display:"flex", alignItems:"center", justifyContent:"center", fontSize:9, color:"#FFFDF7", fontWeight:900}}>{isDone ? "✓" : ""}</div>
-                  <span style={{flex:1, fontSize:12, color: isDone ? "#B0A890" : "#3A3328", textDecoration: isDone ? "line-through" : "none"}}>{c}</span>
-                </div>
-              );
-            })}
+              })}
+            </div>
           </div>
         )}
       </div>
@@ -307,151 +280,147 @@ export default function Roadmap() {
   };
 
   return (
-    <div style={{
-      fontFamily:"'Cairo',sans-serif",
-      background:"#FAF7F0",
-      minHeight:"100vh", color:"#1C1611", direction:"rtl"
-    }}>
+    <div style={{fontFamily:"'Cairo',sans-serif", background:"#FBF8EF", minHeight:"100vh", color:"#241C12", direction:"rtl", position:"relative"}}>
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Amiri:wght@400;700&display=swap');
         *{box-sizing:border-box;margin:0;padding:0}
-        ::-webkit-scrollbar{width:4px} ::-webkit-scrollbar-thumb{background:#D8CCA8;border-radius:2px}
+        ::-webkit-scrollbar{height:4px;width:4px} ::-webkit-scrollbar-thumb{background:#D8CCA8;border-radius:2px}
+        .bg-weave{
+          position:fixed; inset:0; z-index:0; pointer-events:none; opacity:.5;
+          background-image:
+            radial-gradient(circle at 1px 1px, #D8CCA8 1px, transparent 1.6px),
+            repeating-linear-gradient(45deg, transparent 0 27px, #0F513208 27px 28px),
+            repeating-linear-gradient(-45deg, transparent 0 27px, #1E3A8A08 27px 28px);
+          background-size: 24px 24px, 56px 56px, 56px 56px;
+        }
+        .frame-corner{position:absolute; width:26px; height:26px; border:2px solid #B8860B; opacity:.55}
+        .fc-tl{top:-1px; right:-1px; border-left:none; border-bottom:none}
+        .fc-tr{top:-1px; left:-1px; border-right:none; border-bottom:none}
+        .fc-bl{bottom:-1px; right:-1px; border-left:none; border-top:none}
+        .fc-br{bottom:-1px; left:-1px; border-right:none; border-top:none}
+        .divider-motif{display:flex; align-items:center; gap:10px; margin:18px 0; color:#B8860B}
+        .divider-motif .line{flex:1; height:1px; background:linear-gradient(90deg,transparent,#B8860B70,transparent)}
       `}</style>
+      <div className="bg-weave"/>
 
-      {/* Header */}
-      <div style={{padding:"34px 20px 24px", borderBottom:"1px solid #E7DFC9", background:"#FFFDF7"}}>
-        <div style={{maxWidth:900, margin:"0 auto", textAlign:"center"}}>
-          <div style={{fontSize:9.5, color:"#9A9280", letterSpacing:3, marginBottom:12}}>
-            يوسف أسامة · مايو 2025 → مستقبل غير محدود
+      {/* Slim top progress thread */}
+      <div style={{height:4, background:"#EFE7D0", position:"relative", zIndex:2}}>
+        <div style={{height:"100%", width:`${pct}%`, background:"linear-gradient(90deg,#B8860B,#0F5132,#1E3A8A)"}}/>
+      </div>
+
+      {/* Title band */}
+      <div style={{padding:"30px 20px 18px", textAlign:"center", position:"relative", zIndex:2}}>
+        <div style={{fontSize:9.5, color:"#9A9280", letterSpacing:4}}>يوسف أسامة</div>
+        <h1 style={{fontFamily:"'Amiri',serif", fontSize:"clamp(26px,4.8vw,38px)", fontWeight:700, marginTop:8}}>
+          سِفر <span style={{color:"#B8860B"}}>الكوانتم</span>
+        </h1>
+        <div className="divider-motif" style={{maxWidth:280, margin:"14px auto"}}>
+          <span className="line"/><span style={{fontSize:13}}>❖</span><span className="line"/>
+        </div>
+        <div style={{display:"flex", alignItems:"center", justifyContent:"center", gap:14}}>
+          <div style={{
+            width:58, height:58, borderRadius:"50%",
+            border:"2px solid #B8860B", outline:"1px solid #B8860B50", outlineOffset:4,
+            display:"flex", alignItems:"center", justifyContent:"center", background:"#FFFDF5"
+          }}>
+            <span style={{fontFamily:"'Amiri',serif", fontSize:17, fontWeight:700, color:"#8A5A14"}}>{pct}٪</span>
           </div>
-          <div style={{width:40, height:1, background:"#B8860B", margin:"0 auto 14px"}}/>
-          <h1 style={{fontFamily:"'Amiri',serif", fontSize:"clamp(26px,5vw,42px)", fontWeight:700, lineHeight:1.3, color:"#1C1611"}}>
-            من المحاسبة <span style={{color:"#B8860B"}}>إلى الحوسبة الكمية</span>
-          </h1>
-          <div style={{fontSize:13, color:"#6B6356", marginTop:8}}>رحلة واحدة، ٨ وحدات — طريق أسطوري نحو Quantum ML</div>
-          <div style={{width:40, height:1, background:"#B8860B", margin:"14px auto 0"}}/>
+          <div style={{textAlign:"right", fontSize:11.5, color:"#7A7262", lineHeight:1.7}}>
+            من المحاسبة إلى الحوسبة الكمية<br/>{doneCount} من {allCourses.length} محطة اكتملت
+          </div>
+        </div>
+      </div>
 
-          <div style={{display:"flex", gap:10, flexWrap:"wrap", justifyContent:"center", marginTop:22}}>
-            {[
-              {v:"٨ وحدات", l:"AI + Quantum + Physics", c:"#B8860B"},
-              {v:"~420h", l:"قبل التخرج", c:"#0F5132"},
-              {v:"~90 ساعة", l:"FGSSR — بعد التخرج مباشرة", c:"#9A6B16"},
-              {v:"~600h", l:"ماجستير الحوسبة الكمية", c:"#1E3A8A"},
-              {v:"~850h", l:"العمق الفيزيائي بعد الماجستير", c:"#7F1D1D"},
-            ].map((s,i) => (
-              <div key={i} style={{background:"#FFFFFF", border:`1px solid ${s.c}35`, borderRadius:4, padding:"9px 16px"}}>
-                <div style={{fontSize:14, fontWeight:800, color:s.c}}>{s.v}</div>
-                <div style={{fontSize:9.5, color:"#9A9280"}}>{s.l}</div>
+      {/* Chapter spine — horizontal scroll */}
+      <div style={{position:"sticky", top:0, zIndex:5, background:"#FBF8EFEE", backdropFilter:"blur(3px)", borderTop:"1px solid #EBE3CC", borderBottom:"1px solid #EBE3CC", padding:"14px 14px", overflowX:"auto", whiteSpace:"nowrap"}}>
+        <div style={{display:"inline-flex", alignItems:"center", gap:0}}>
+          {allNodes.map((node, i) => (
+            <div key={node.key} style={{display:"inline-flex", alignItems:"center"}}>
+              {i>0 && <div style={{width:18, height:1, background:"#D8CCA8"}}/>}
+              <div onClick={() => setActiveKey(node.key)} style={{display:"inline-flex", flexDirection:"column", alignItems:"center", cursor:"pointer", padding:"0 6px"}}>
+                <div style={{
+                  width: node.key===activeKey ? 38 : 30, height: node.key===activeKey ? 38 : 30, borderRadius:"50%",
+                  border: node.kind==="appendix" ? "1.5px dashed #9A6B16" : `1.5px solid ${node.key===activeKey ? "#B8860B" : "#D8CCA8"}`,
+                  background: node.key===activeKey ? "#B8860B14" : "#FFFFFF",
+                  display:"flex", alignItems:"center", justifyContent:"center",
+                  fontFamily:"'Amiri',serif", fontWeight:700, fontSize: node.key===activeKey?16:13,
+                  color: node.key===activeKey ? "#8A5A14" : "#B0A890", transition:"all .2s"
+                }}>{node.n}</div>
+                <div style={{fontSize:9, color: node.key===activeKey ? "#241C12" : "#B0A890", marginTop:4, maxWidth:64, whiteSpace:"normal", textAlign:"center", lineHeight:1.3}}>{node.title}</div>
               </div>
-            ))}
-          </div>
+            </div>
+          ))}
         </div>
       </div>
 
-      {/* Progress */}
-      <div style={{padding:"18px 20px"}}>
-        <div style={{maxWidth:900, margin:"0 auto", display:"flex", alignItems:"center", gap:12}}>
-          <span style={{fontSize:11, color:"#9A9280", whiteSpace:"nowrap"}}>التقدم</span>
-          <div style={{flex:1, height:5, background:"#EFE9D8", borderRadius:3, overflow:"hidden"}}>
-            <div style={{height:"100%", width:`${pct}%`, background:"linear-gradient(90deg,#B8860B,#0F5132)", transition:"width .3s"}}/>
-          </div>
-          <span style={{fontSize:11, color:"#6B6356", whiteSpace:"nowrap"}}>{doneCount}/{allCourses.length}</span>
-        </div>
-      </div>
+      {/* Open chapter */}
+      <div style={{maxWidth:760, margin:"24px auto 0", padding:"8px 22px 60px", position:"relative", zIndex:2}}>
+        <div style={{position:"relative", background:"#FFFEF8", border:"1px solid #EBE3CC", padding:"34px 30px", boxShadow:"0 4px 24px rgba(184,134,11,0.06)"}}>
+        <span className="frame-corner fc-tl"/><span className="frame-corner fc-tr"/><span className="frame-corner fc-bl"/><span className="frame-corner fc-br"/>
+        {!isAppendix ? (
+          <>
+            <div style={{display:"flex", alignItems:"center", gap:16, marginBottom:6}}>
+              <div style={{fontFamily:"'Amiri',serif", fontSize:56, fontWeight:700, color:"#B8860B", lineHeight:1}}>{activeUnit.n}</div>
+              <div>
+                <div style={{fontFamily:"'Amiri',serif", fontSize:21, fontWeight:700}}>{activeUnit.title}</div>
+                <div style={{fontSize:12, color:"#9A9280", marginTop:2}}>{activeUnit.subtitle}</div>
+              </div>
+            </div>
+            <div className="divider-motif"><span className="line"/><span style={{fontSize:12}}>⚜</span><span className="line"/></div>
 
-      <div style={{padding:"0 20px 50px", maxWidth:900, margin:"0 auto"}}>
-        {units.map((unit, ui) => (
-          <div key={unit.key} style={{marginBottom:28, position:"relative"}}>
-            {ui < units.length - 1 && (
-              <div style={{position:"absolute", right:23, top:56, bottom:-28, width:1, background:"#E7DFC9"}}/>
+            {activeUnit.type === "dual" ? (
+              <div style={{display:"flex", gap:28, flexWrap:"wrap"}}>
+                <div style={{flex:"1 1 260px"}}>
+                  <div style={{fontSize:11.5, fontWeight:800, color:"#0F5132", marginBottom:12}}>🤖 جزء AI</div>
+                  {activeUnit.ai.map((p,i) => <Entry key={p.id} phase={p} idx={i}/>)}
+                </div>
+                <div style={{flex:"1 1 260px"}}>
+                  <div style={{fontSize:11.5, fontWeight:800, color:"#1E3A8A", marginBottom:12}}>⚛️ جزء Quantum</div>
+                  {activeUnit.quantum.map((p,i) => <Entry key={p.id} phase={p} idx={i}/>)}
+                </div>
+              </div>
+            ) : (
+              phasesOfUnit(activeUnit).map((p,i) => <Entry key={p.id} phase={p} idx={i}/>)
             )}
 
-            <div style={{display:"flex", alignItems:"center", gap:14, marginBottom:14, position:"relative"}}>
-              <div style={{
-                width:46, height:46, minWidth:46, borderRadius:"50%",
-                background:"#FFFDF7",
-                border:`2px solid ${unit.type==="dual" ? "#0F5132" : unit.type==="graduate" ? "#7F1D1D" : "#B8860B"}`,
-                display:"flex", alignItems:"center", justifyContent:"center",
-                fontFamily:"'Amiri',serif", fontSize:18, fontWeight:700,
-                color: unit.type==="dual" ? "#0F5132" : unit.type==="graduate" ? "#7F1D1D" : "#B8860B"
-              }}>{unit.n}</div>
-              <div>
-                <div style={{fontFamily:"'Amiri',serif", fontSize:17, fontWeight:700, color:"#1C1611"}}>{unit.title}</div>
-                <div style={{fontSize:11, color:"#9A9280", marginTop:2}}>{unit.subtitle}</div>
+            {checkpointsByUnit[activeUnit.key] && (
+              <div style={{marginTop:22, padding:"16px 18px", background:"#B8860B08", border:"1px solid #B8860B30"}}>
+                <div style={{fontSize:11, fontWeight:700, color:"#8A5A14", marginBottom:8}}>💠 Checkpoint نهاية الفصل</div>
+                <div style={{display:"flex", flexWrap:"wrap", gap:6}}>
+                  {checkpointsByUnit[activeUnit.key].items.map((it,i) => (
+                    <span key={i} style={{fontSize:10.5, color:"#4A4336", background:"#FFFFFF", border:"1px solid #E3D9BC", padding:"4px 10px"}}>{it}</span>
+                  ))}
+                </div>
               </div>
-              {unit.type === "dual" && (
-                <span style={{marginRight:"auto", fontSize:9.5, fontWeight:700, color:"#0F5132", background:"#0F51320F", border:"1px solid #0F513235", padding:"4px 11px", borderRadius:20}}>مزدوجة</span>
-              )}
-              {unit.type === "graduate" && (
-                <span style={{marginRight:"auto", fontSize:9.5, fontWeight:700, color:"#7F1D1D", background:"#7F1D1D0F", border:"1px solid #7F1D1D35", padding:"4px 11px", borderRadius:20}}>
-                  {unit.key === "u7" ? "بعد الماجستير" : unit.key === "u5" ? "بعد التخرج مباشرة" : "بعد التخرج"}
-                </span>
-              )}
+            )}
+
+            <div style={{display:"flex", justifyContent:"space-between", marginTop:34, paddingTop:16, borderTop:"1px solid #EBE3CC"}}>
+              <button disabled={activeIndex<=0} onClick={() => setActiveKey(units[activeIndex-1].key)}
+                style={{background:"none", border:"none", fontFamily:"'Cairo',sans-serif", fontSize:12.5,
+                  color: activeIndex<=0 ? "#D8CCA8" : "#8A5A14", cursor: activeIndex<=0 ? "default":"pointer"}}>→ الفصل السابق</button>
+              <button onClick={() => setActiveKey(activeIndex < units.length-1 ? units[activeIndex+1].key : "ملحق")}
+                style={{background:"none", border:"none", fontFamily:"'Cairo',sans-serif", fontSize:12.5, color:"#8A5A14", cursor:"pointer"}}>
+                {activeIndex < units.length-1 ? "الفصل التالي ←" : "الملحق ←"}
+              </button>
             </div>
-
-            <div style={{background:"#FFFFFF", border:"1px solid #E7DFC9", borderRadius:6, padding:18, marginRight:8}}>
-              {unit.type === "dual" ? (
-                <div style={{display:"flex", gap:14, flexWrap:"wrap"}}>
-                  <div style={{flex:"1 1 260px"}}>
-                    <div style={{display:"flex", alignItems:"center", gap:7, marginBottom:9}}>
-                      <span style={{fontSize:13}}>🤖</span>
-                      <span style={{fontSize:11.5, fontWeight:800, color:"#0F5132"}}>جزء AI</span>
-                    </div>
-                    {unit.ai.map(p => <Item key={p.id} phase={p}/>)}
-                  </div>
-                  <div style={{width:1, background:"#E7DFC9", alignSelf:"stretch"}}/>
-                  <div style={{flex:"1 1 260px"}}>
-                    <div style={{display:"flex", alignItems:"center", gap:7, marginBottom:9}}>
-                      <span style={{fontSize:13}}>⚛️</span>
-                      <span style={{fontSize:11.5, fontWeight:800, color:"#1E3A8A"}}>جزء Quantum</span>
-                    </div>
-                    {unit.quantum.map(p => <Item key={p.id} phase={p}/>)}
-                  </div>
-                </div>
-              ) : unit.type === "single" ? (
-                <>
-                  <div style={{display:"flex", alignItems:"center", gap:7, marginBottom:9}}>
-                    <span style={{fontSize:13}}>🤖</span>
-                    <span style={{fontSize:11.5, fontWeight:800, color:"#0F5132"}}>AI فقط — Quantum خلص قبل كده</span>
-                  </div>
-                  {unit.ai.map(p => <Item key={p.id} phase={p}/>)}
-                </>
-              ) : (
-                unit.items.map(p => <Item key={p.id} phase={p}/>)
-              )}
-
-              {checkpointsByUnit[unit.key] && (
-                <div style={{marginTop:12, background:`${checkpointsByUnit[unit.key].color}08`, border:`1px dashed ${checkpointsByUnit[unit.key].color}45`, borderRadius:4, padding:"11px 14px"}}>
-                  <div style={{fontSize:10.5, fontWeight:700, color:checkpointsByUnit[unit.key].color, marginBottom:7}}>💠 Checkpoint نهاية الوحدة</div>
-                  <div style={{display:"flex", gap:6, flexWrap:"wrap"}}>
-                    {checkpointsByUnit[unit.key].items.map((it,i) => (
-                      <span key={i} style={{background:"#FFFFFF", border:`1px solid ${checkpointsByUnit[unit.key].color}28`, color:"#4A4336", fontSize:10, padding:"4px 10px", borderRadius:4}}>{it}</span>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        ))}
-
-        {/* Deferred */}
-        <div style={{marginTop:22}}>
-          <div onClick={() => setShowDeferred(!showDeferred)}
-            style={{background:"#F5F0E2", border:"1px dashed #B8860B50", borderRadius:6, padding:"15px 19px", cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"space-between"}}>
-            <div style={{display:"flex", alignItems:"center", gap:11}}>
-              <span style={{fontSize:20}}>📦</span>
+          </>
+        ) : (
+          <>
+            <div style={{display:"flex", alignItems:"center", gap:16, marginBottom:6}}>
+              <div style={{fontFamily:"'Amiri',serif", fontSize:48, fontWeight:700, color:"#9A6B16"}}>✦</div>
               <div>
-                <div style={{fontFamily:"'Amiri',serif", fontSize:13, fontWeight:700, color:"#9A6B16"}}>Software Engineering — مؤجل</div>
-                <div style={{fontSize:10.5, color:"#9A9280", marginTop:2}}>Data Structures & Algorithms — ~130h، لما تحتاجها فعلياً</div>
+                <div style={{fontFamily:"'Amiri',serif", fontSize:21, fontWeight:700}}>الملحق المؤجل</div>
+                <div style={{fontSize:12, color:"#9A9280", marginTop:2}}>Software Engineering — لما تحتاجها فعلياً</div>
               </div>
             </div>
-            <span style={{fontSize:14, color:"#9A6B16"}}>{showDeferred ? "▲" : "▼"}</span>
-          </div>
-          {showDeferred && (
-            <div style={{marginTop:11, background:"#FFFFFF", border:"1px solid #E7DFC9", borderRadius:6, padding:18}}>
-              {deferredItems.map(p => <Item key={p.id} phase={p}/>)}
+            <div className="divider-motif"><span className="line"/><span style={{fontSize:12}}>✦</span><span className="line"/></div>
+            {deferredItems.map((p,i) => <Entry key={p.id} phase={p} idx={i}/>)}
+            <div style={{marginTop:34, paddingTop:16, borderTop:"1px solid #EBE3CC"}}>
+              <button onClick={() => setActiveKey(units[units.length-1].key)}
+                style={{background:"none", border:"none", fontFamily:"'Cairo',sans-serif", fontSize:12.5, color:"#8A5A14", cursor:"pointer"}}>→ الرجوع للفصل الأخير</button>
             </div>
-          )}
+          </>
+        )}
         </div>
       </div>
     </div>
